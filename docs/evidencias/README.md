@@ -46,6 +46,14 @@ Cada captura se hace en la VM Windows Server 2019 del laboratorio salvo que se i
 | E14 | Dashboard en shell limpia (todos los procesos y ficheros visibles) | `powershell -ExecutionPolicy Bypass -File C:\lab\dashboard.ps1` → abrir el HTML generado | `E14-dashboard-clean.png` |
 | E15 | Dashboard en shell hooked (procesos y ficheros con prefijo ocultos) | Mismo comando desde una shell hooked → abrir el HTML | `E15-dashboard-hooked.png` |
 
+## Ocultación de procesos (`NtQuerySystemInformation`)
+
+| ID | Qué demuestra | Comando en la VM | Fichero |
+|---|---|---|---|
+| E17+E18 | **ANTES/DESPUÉS en una imagen**: `test_hook.exe` carga `hook_old.dll` (sin `file_hide`), enumera procesos con prefijo `$`. ANTES: `$rkping.exe` visible. DESPUÉS: vacío — el hook oculta el proceso | `C:\lab\test_hook.exe C:\lab\hook_old.dll` (con `$rkping.exe` corriendo) | `E17-E18-test-hook-procesos.png` |
+
+> **Nota**: la DLL completa (`hook.dll`, con `file_hide`) causa crash en cmd/PowerShell tras inyectar (bug de `NtQueryDirectoryFile`). Cada hook funciona por separado; la demo de procesos usa la DLL sin `file_hide`.
+
 ## Compilación
 
 | ID | Qué demuestra | Comando (en el host Linux, NO en la VM) | Fichero |
@@ -56,8 +64,9 @@ Cada captura se hace en la VM Windows Server 2019 del laboratorio salvo que se i
 
 ## Checklist rápido
 
-- [ ] E01-E04 — Fase 6 (ficheros)
-- [ ] E05-E09 — Fase 7 (persistencia)
-- [ ] E10-E13 — Fase 8 (install/uninstall)
-- [ ] E14-E15 — Dashboard
-- [ ] E16 — Compilación
+- [x] E01-E04 — Fase 6 (ficheros)
+- [x] E05-E09 — Fase 7 (persistencia)
+- [x] E10-E13 — Fase 8 (install/uninstall)
+- [x] E14 — Dashboard clean (E15 no se pudo: IE no soporta JS moderno)
+- [x] E16 — Compilación
+- [x] E17-E18 — Ocultación de procesos (test_hook.exe + hook_old.dll)
