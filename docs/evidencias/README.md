@@ -1,0 +1,63 @@
+# Evidencias de pruebas — PIV-Rootkit
+
+Capturas de pantalla para el punto 2 de la memoria final (pruebas y validación).
+Cada captura se hace en la VM Windows Server 2019 del laboratorio salvo que se indique lo contrario.
+
+## Convenciones
+
+- **Control**: captura de la misma operación en una shell **sin** hook inyectado (ventana limpia).
+- **Hooked**: captura en una shell donde `hook.dll` está cargada (tras inyectar con `injector.exe`).
+- Nombre de fichero: `E<NN>-fase<N>-<descripcion>.png`.
+
+---
+
+## Fase 6 — Ocultación de ficheros (`NtQueryDirectoryFile`)
+
+| ID | Qué demuestra | Comando en la VM | Fichero |
+|---|---|---|---|
+| E01 | **Control**: `dir` lista el fichero con prefijo en shell limpia | `dir C:\lab\` (shell sin hook) | `E01-fase6-dir-control.png` |
+| E02 | **Hooked**: `dir` NO lista el fichero con prefijo | `dir C:\lab\` (shell hooked) | `E02-fase6-dir-hooked.png` |
+| E03 | `Test-Path` sigue viendo el fichero oculto (acceso directo) | `Test-Path 'C:\lab\$rk_test.txt'` (shell hooked) | `E03-fase6-testpath-hooked.png` |
+| E04 | Sysmon ev11 (FileCreate) registra la creación del fichero oculto | `Get-WinEvent -LogName 'Microsoft-Windows-Sysmon/Operational' -FilterXPath '*[System[EventID=11] and EventData[Data[@Name="TargetFilename"] and Data[contains(.,"\$rk")]]]' -MaxEvents 5 \| Format-List TimeCreated,Id,Message` | `E04-fase6-sysmon-ev11.png` |
+
+## Fase 7 — Persistencia por registro (`HKCU\...\Run`)
+
+| ID | Qué demuestra | Comando en la VM | Fichero |
+|---|---|---|---|
+| E05 | `persist.exe install` escribe la clave Run | `C:\lab\persist.exe install PIVRootkit "C:\lab\$rkinjector.exe C:\lab\hook.dll"` | `E05-fase7-persist-install.png` |
+| E06 | `reg query` confirma la clave recién creada | `reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v PIVRootkit` | `E06-fase7-reg-query.png` |
+| E07 | Sysmon ev13 (RegistryEvent SetValue) registra la escritura | `Get-WinEvent -LogName 'Microsoft-Windows-Sysmon/Operational' -FilterXPath '*[System[EventID=13] and EventData[Data[@Name="TargetObject"] and Data[contains(.,"PIVRootkit")]]]' -MaxEvents 3 \| Format-List TimeCreated,Id,Message` | `E07-fase7-sysmon-ev13.png` |
+| E08 | Autoarranque: tras cerrar sesión y reabrir, el rootkit se carga solo | Cerrar sesión (`logoff`), volver a entrar, `Get-Process \| Where-Object ProcessName -like '*rkinjector*'` o comprobar que los hooks están activos | `E08-fase7-autostart.png` |
+| E09 | `persist.exe remove` limpia la clave | `C:\lab\persist.exe remove PIVRootkit` + `reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v PIVRootkit` (debe dar error) | `E09-fase7-persist-remove.png` |
+
+## Fase 8 — install.exe / uninstall.exe
+
+| ID | Qué demuestra | Comando en la VM | Fichero |
+|---|---|---|---|
+| E10 | `install.exe` copia, instala Run e inyecta de un tiro | `C:\lab\install.exe` (salida por consola mostrando cada paso) | `E10-fase8-install.png` |
+| E11 | Verificación post-install: clave Run + ficheros con prefijo + hook activo | `reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run"` + `dir C:\lab\` (shell hooked vs limpia) | `E11-fase8-post-install-check.png` |
+| E12 | `uninstall.exe` limpia clave Run y borra ficheros con prefijo | `C:\lab\uninstall.exe` (salida por consola) | `E12-fase8-uninstall.png` |
+| E13 | Verificación post-uninstall: clave Run borrada, ficheros eliminados | `reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run"` + `dir C:\lab\` | `E13-fase8-post-uninstall-check.png` |
+
+## Dashboard — clean vs hooked
+
+| ID | Qué demuestra | Comando en la VM | Fichero |
+|---|---|---|---|
+| E14 | Dashboard en shell limpia (todos los procesos y ficheros visibles) | `powershell -ExecutionPolicy Bypass -File C:\lab\dashboard.ps1` → abrir el HTML generado | `E14-dashboard-clean.png` |
+| E15 | Dashboard en shell hooked (procesos y ficheros con prefijo ocultos) | Mismo comando desde una shell hooked → abrir el HTML | `E15-dashboard-hooked.png` |
+
+## Compilación
+
+| ID | Qué demuestra | Comando (en el host Linux, NO en la VM) | Fichero |
+|---|---|---|---|
+| E16 | Cross-compilación con mingw | `cd src/ && x86_64-w64-mingw32-gcc -shared -Wall -o hook.dll dllmain.c hook.c file_hide.c config_reader.c -lntdll && x86_64-w64-mingw32-gcc -Wall -municode -o install.exe install.c config_reader.c injector.c persist.c -ladvapi32 && echo "OK"` | `E16-compilacion-mingw.png` |
+
+---
+
+## Checklist rápido
+
+- [ ] E01-E04 — Fase 6 (ficheros)
+- [ ] E05-E09 — Fase 7 (persistencia)
+- [ ] E10-E13 — Fase 8 (install/uninstall)
+- [ ] E14-E15 — Dashboard
+- [ ] E16 — Compilación
