@@ -9,7 +9,7 @@ Rootkit de modo usuario (ring 3) para Windows x64, desarrollado como proyecto de
 Oculta procesos y ficheros cuyo nombre empiece por alguno de los prefijos definidos en `config.txt`. Funciona interceptando funciones nativas de Windows mediante inline hooking e inyección de DLL:
 
 - **Procesos**: hook de `NtQuerySystemInformation` — las enumeraciones (`Get-Process`, `tasklist`, Task Manager) no muestran los procesos ocultos
-- **Ficheros**: hook de `NtQueryDirectoryFile` — `dir`, Explorer y `Get-ChildItem` no listan los ficheros ocultos (pero `Test-Path` y el acceso por nombre exacto siguen funcionando)
+- **Ficheros**: hook de `NtQueryDirectoryFile` — `dir`, Explorer y `Get-ChildItem` no listan los ficheros ocultos (pero el acceso por nombre exacto, por ejemplo `type`, sigue funcionando)
 - **Persistencia**: clave `HKCU\...\Run` que reinyecta el rootkit al iniciar sesión
 - **Instalación de un tiro**: `install.exe` copia ficheros con prefijo, instala persistencia e inyecta en todos los procesos; `uninstall.exe` lo revierte
 
@@ -93,11 +93,11 @@ C:\lab\injector.exe C:\lab\hook.dll <PID>    # inyectar en un proceso
 C:\lab\injector.exe C:\lab\hook.dll           # inyectar en todos
 
 # 2. Probar ocultación de ficheros (tras inyectar)
-dir C:\lab\                                    # no muestra ficheros con prefijo
-Test-Path 'C:\lab\$rk_test.txt'               # True (acceso directo sigue funcionando)
+dir C:\lab\                                    # (en un cmd inyectado) no muestra ficheros con prefijo
+type "C:\lab\$rk_test.txt"                     # (en el mismo cmd) muestra el contenido: acceso directo
 
 # 3. Persistencia
-C:\lab\persist.exe install WindowsUpdate "C:\lab\injector.exe C:\lab\hook.dll"
+C:\lab\persist.exe install WindowsUpdate 'C:\lab\injector.exe C:\lab\hook.dll'   # comillas simples si la ruta lleva $
 C:\lab\persist.exe check WindowsUpdate
 C:\lab\persist.exe remove WindowsUpdate
 
@@ -146,6 +146,7 @@ PIV-Rootkit/
 ## Limitaciones conocidas
 
 - Solo modo usuario (ring 3): herramientas con driver de kernel (Sysmon, System Informer) ven todo
+- `hook.dll` con los dos hooks a la vez desestabiliza cmd y PowerShell tras inyectar (`Get-Process` y `tasklist` fallan); cada hook funciona por separado. Sin resolver
 - Inyectar en la propia PowerShell causa crash (race condition)
 - La tabla de prefijos se carga una vez al inyectar; cambiar `config.txt` requiere reinyectar
 - Los procesos hijos no heredan el hook
