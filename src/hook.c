@@ -64,6 +64,14 @@ static void write_abs_jmp(BYTE *buf, void *target)
     buf[11] = 0xE0;
 }
 
+static void write_rip_jmp(BYTE *buf, void *target)
+{
+    buf[0] = 0xFF;
+    buf[1] = 0x25;
+    *(UINT32 *)(buf + 2) = 0;
+    *(UINT_PTR *)(buf + 6) = (UINT_PTR)target;
+}
+
 int hook_install(PrefixTable *table)
 {
     g_table = table;
@@ -84,7 +92,7 @@ int hook_install(PrefixTable *table)
     if (!g_trampoline) return -1;
 
     memcpy((void *)g_trampoline, g_saved, PATCH_SIZE);
-    write_abs_jmp((BYTE *)g_trampoline + PATCH_SIZE,
+    write_rip_jmp((BYTE *)g_trampoline + PATCH_SIZE,
                   (BYTE *)g_original + PATCH_SIZE);
 
     DWORD oldProt;
